@@ -1,0 +1,112 @@
+# Tests every change. Push a tag like v0.2.0 (the version in Cargo.toml) and this makes a DRAFT release with one program per system.
+# Nobody sees it until someone reads it over and presses Publish. Started by hand, it only builds the files.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLUGIN: restitcher-plugin-be
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x64, os: ubuntu-24.04, targets: x86_64-unknown-linux-musl}
+          - {name: linux-arm64, os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-musl}
+          - {name: macos, os: macos-15, targets: aarch64-apple-darwin x86_64-apple-darwin}
+          - {name: windows-x64, os: windows-latest, targets: x86_64-pc-windows-msvc}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: plugin
+    env:
+      TARGETS: ${{ matrix.targets }}
+      NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: restitcher/restitcher
+          ref: v0.1.0
+          path: restitcher
+          persist-credentials: false
+      - name: The tag has to be the version in Cargo.toml
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: |
+          rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+          # shellcheck disable=SC2086 # one target or several
+          rustup target add $TARGETS
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - name: Build one program
+        # Windows: the C library goes into the program, so nobody has to install one
+        run: |
+          case $NAME in windows*) export RUSTFLAGS="-C target-feature=+crt-static"; end=.exe;; *) end=;; esac
+          files=()
+          for t in $TARGETS; do
+            cargo build --release --locked --target "$t"
+            files+=("target/$t/release/$PLUGIN$end")
+          done
+          mkdir dist
+          out="dist/$PLUGIN-$NAME$end"
+          case $NAME in
+          macos) lipo -create -output "$out" "${files[@]}" && codesign --force --sign - "$out";;
+          *) cp "${files[0]}" "$out";;
+          esac
+          "$out" info
+      - name: The licenses of the libraries in it
+        if: matrix.name == 'linux-x64'
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, sys
+          sys.path.insert(0, "../restitcher/scripts")
+          import package
+          meta = json.loads(subprocess.run(["cargo", "metadata", "--locked", "--format-version", "1"], check=True, capture_output=True, text=True).stdout)
+          open("dist/LICENSES-LIBRARIES.txt", "w", encoding="utf-8").write(package.licenses(meta["packages"]))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: plugin/dist/*
+          if-no-files-found: error
+
+  draft:
+    # GitHub sometimes has no Mac free. Then the draft comes without that download; the others have to be there.
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums and a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          for name in linux-x64 linux-arm64 windows-x64.exe; do ls -- "$PLUGIN-$name"; done
+          sha256sum -- * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --notes-file ../.github/release-notes.md --title "$PLUGIN ${GITHUB_REF_NAME#v}" -- *

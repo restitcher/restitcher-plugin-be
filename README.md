@@ -1,0 +1,64 @@
+# restitcher-plugin-be
+
+Opens Embrilliance working files (`.be`) in [Restitcher](https://github.com/restitcher/restitcher), which can then save them for other embroidery programs.
+
+> **No affiliation.** This is an independent project. It is not affiliated with, endorsed by or supported by BriTon Leap, the maker of Embrilliance, or
+> any other company. Names and trademarks belong to their owners and are only used to say which files are meant.
+
+For your own designs and for designs you may edit.
+
+## Install
+
+Put the Restitcher sources next to this folder, in a folder called `restitcher`, and run `cargo build --release`. The program is then in `target/release`.
+Drop it on the Restitcher window and choose "Add it".
+
+Without the app: `restitcher add-plugin FILE`, then `restitcher convert design.be design.svg`.
+
+## What comes over
+
+- **Satins, fills and lines** as shapes you can edit and resize, in the order they are sewn, with threads, stops for applique and cuts.
+- **Their settings from the file:** spacing, stitch length, angle, pull compensation, underlay, how often a line is sewn.
+- **Worked out from the stitches in the file:** where a satin's outline is cut into its two sides, which end it starts at, and its directions if the lines
+  drawn for them don't fit, how far stitches stop short of a crowded side, and the spacing where it isn't the one that is set. These are marked as guessed.
+- **As their stitches,** which sew the same but can't be resized well: fills with bent rows, decorative lines, motifs, edges, lace, satins sewn lengthwise or over
+  themselves, and anything of a kind that isn't known.
+
+Not kept, and Restitcher says so each time: patterns in satins and fills, spacing that changes along a satin, carved lines, pictures, and the words of a text (its
+letters come as shapes).
+
+**Letters that stay closed.** Publishers of fonts can mark their letters as not to be taken apart, and Embrilliance keeps that mark in every design made with them. Such
+letters are left out, with a warning. If a design has nothing else, it isn't opened.
+
+It only reads; it can't save `.be` files, and it doesn't open fonts. Only version 15 of the format is known; all samples, from 2017 to 2024, have it.
+
+## How the files are read
+
+A `.be` file is scrambled, but not locked: everything needed to read it is in the file itself, and no key or login is involved. [`FORMAT.md`](FORMAT.md) describes it,
+and says for each setting how sure that is. The code is written from scratch, and nothing of Embrilliance or its manuals is in it. The samples are not in this repository:
+the files for the tests are built in code.
+
+## How well it does
+
+Restitcher has a [bar for plugins](https://github.com/restitcher/restitcher/blob/main/docs/PLUGINS.md#the-bar): at least five different designs, sewn before
+and after, have to pass `restitcher compare`. Tested in December 2026 with 56 free designs, converted to Ink/Stitch and compared with the stitches stored in the
+files:
+
+- **52 of 56 pass.** Of the 18 that come over almost completely (at least 90% of the thread) as shapes, 17 pass.
+- Over all designs, two thirds of the thread come over as shapes and one third as stitches. Patches with bent or patterned fills are at the low end.
+- **The four that don't pass** miss in small places: one thread that isn't cut (two), and a bit less thread in small fills (one) or where raised letters for foam meet
+  (one).
+- Thread length is between 0.82 and 1.06 times the original, 0.99 in the middle. Some designs get more trims.
+- Also looked for: cloth that the original covers and the result doesn't. Over all 56 designs that is 3 mm² between shapes and 5 mm² at ends.
+
+Some differences stay, because Ink/Stitch sews in its own way: a zigzag underlay goes there and back, twice as wide apart, instead of once; the rows of a fill are
+parallel and not a zigzag; an open fill can show the thread that leads from one part to the next; lines with a width end square, not round.
+
+The comparison is with the stitches in the working file, not with a stitch file saved by Embrilliance.
+
+## Tests
+
+`cargo test`. After a change, also sew a design in the program you convert to and compare it with the original: stitch count, thread length and covered area.
+
+## License
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), as you like.
