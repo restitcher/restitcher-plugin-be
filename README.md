@@ -21,7 +21,7 @@ Without the app: `restitcher add-plugin FILE`, then `restitcher convert design.b
 - **Worked out from the stitches in the file:** where a satin's outline is cut into its two sides, which end it starts at, and its directions if the lines
   drawn for them don't fit, how far stitches stop short of a crowded side, and the spacing where it isn't the one that is set. These are marked as guessed.
 - **As their stitches,** which sew the same but can't be resized well: fills with bent rows, decorative lines, motifs, edges, lace, satins sewn lengthwise or over
-  themselves, and anything of a kind that isn't known.
+  themselves, underlay that does more than its settings say (it cuts foam at the ends of letters, or holds lace together), and anything of a kind that isn't known.
 
 Not kept, and Restitcher says so each time: patterns in satins and fills, spacing that changes along a satin, carved lines, pictures, and the words of a text (its
 letters come as shapes).
@@ -43,11 +43,10 @@ Restitcher has a [bar for plugins](https://github.com/restitcher/restitcher/blob
 and after, have to pass `restitcher compare`. Tested in December 2026 with 56 free designs, converted to Ink/Stitch and compared with the stitches stored in the
 files:
 
-- **52 of 56 pass.** Of the 18 that come over almost completely (at least 90% of the thread) as shapes, 17 pass.
+- **55 of 56 pass,** and all 17 that come over almost completely (at least 90% of the thread) as shapes.
 - Over all designs, two thirds of the thread come over as shapes and one third as stitches. Patches with bent or patterned fills are at the low end.
-- **The four that don't pass** miss in small places: one thread that isn't cut (two), and a bit less thread in small fills (one) or where raised letters for foam meet
-  (one).
-- Thread length is between 0.82 and 1.06 times the original, 0.99 in the middle. Some designs get more trims.
+- **The one that doesn't pass** has a bit less thread in small fills that the program sews denser than their setting.
+- Thread length is between 0.94 and 1.06 times the original, 0.99 in the middle. Stitches: 0.85 to 1.07 times, 0.98 in the middle. Some designs get more trims.
 - Also looked for: cloth that the original covers and the result doesn't. Over all 56 designs that is 3 mm² between shapes and 5 mm² at ends.
 
 Some differences stay, because Ink/Stitch sews in its own way: a zigzag underlay goes there and back, twice as wide apart, instead of once; the rows of a fill are

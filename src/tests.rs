@@ -499,6 +499,19 @@ fn branches_find_their_own_stitches() {
     assert_eq!(made.iter().map(|o| (o.kind, o.after)).collect::<Vec<_>>(), [(ObjectKind::Satin, Some(After::Trim)), (ObjectKind::Satin, Some(After::Auto))]);
 }
 
+/// The last branch is sewn from its end to the middle, and the thread goes on from there.
+#[test]
+fn branches_end_where_the_machine_leaves_them() {
+    let tagged = |o| with(o, "brch", whole(4));
+    let (mut first, mut second) = (tagged(column()), tagged(moved(column(), 200)));
+    let to_the_middle = [zigzag(0, 120), zigzag(200, 320), vec![(290, 15), (260, 15)]].concat();
+    first.lines[0] = line("stitches", &to_the_middle, false);
+    second.lines[0] = line("stitches", &[], false);
+    let made = objects(&[first, second]);
+    let satins: Vec<&Object> = made.iter().filter(|o| o.kind == ObjectKind::Satin).collect();
+    assert_eq!((satins[0].exit, satins[1].entry, satins[1].exit), (None, None, Some([26.0, -1.5])));
+}
+
 /// Sewn from the middle to one end, then from the other end to the middle.
 #[test]
 fn a_dot_sewn_in_two_halves_keeps_its_spacing() {
@@ -629,4 +642,37 @@ fn a_small_file_cannot_fill_the_memory() {
     let many = [number(1), number(zeros.len() / 16), zeros].concat();
     let size = many.len();
     assert!(file::parse(&packed(&many, Writer::default(), size)).is_err());
+}
+
+/// Without a pattern the stitches go all the way across, whatever the length to split at says.
+#[test]
+fn satins_without_a_pattern_are_not_split() {
+    let sewn = |points: &[P], pattern: i32| {
+        let mut o = with(with(column(), "SL", part(20.0)), "Pat", whole(pattern));
+        o.lines[0] = line("stitches", points, false);
+        setting(&objects(&[o])[0]).split_mm.clone()
+    };
+    let across = zigzag(0, 120);
+    let halves: Vec<P> = across.windows(2).flat_map(|w| [w[0], ((w[0].0 + w[1].0) / 2, 15)]).chain(across.last().copied()).collect();
+    assert_eq!(sewn(&across, 0), None);
+    assert_eq!(sewn(&halves, 1), Some(Size::Fixed(2.0)));
+    // the stitches know better than the setting
+    assert_eq!(sewn(&across, 1), None);
+    // too narrow to see it
+    let narrow = |pattern| setting(&objects(&[with(column(), "Pat", whole(pattern))])[0]).split_mm.clone();
+    assert_eq!((narrow(0), narrow(1)), (None, Some(Size::Fixed(7.0))));
+}
+
+/// Letters for foam: rows of stitches at both ends that cut it. They aren't in the settings, so they stay stitches, and the satin has no other underlay.
+#[test]
+fn underlay_beyond_its_settings_stays() {
+    let ends: Vec<P> = (0..40).flat_map(|k| [(if k < 20 { 0 } else { 100 }, k % 20), (if k < 20 { 20 } else { 120 }, k % 20)]).collect();
+    let count = ends.len() as i32;
+    let mut o = with(with(column(), "ulstcnt", whole(count)), "ER", whole(0));
+    o.lines[0] = line("stitches", &[&ends[..], &zigzag(0, 120)].concat(), false);
+    let doc = read(&design(&[o])).unwrap();
+    let made = doc.objects.as_ref().unwrap();
+    assert_eq!(made.iter().map(|o| o.kind).collect::<Vec<_>>(), [ObjectKind::Manual, ObjectKind::Satin]);
+    assert_eq!((made[0].points.len(), underlay(&made[1]).len()), (ends.len(), 0));
+    assert!(codes(&doc).contains(&("underlay-as-stitches", Some(1))));
 }

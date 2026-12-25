@@ -185,6 +185,10 @@ impl Out {
         };
         let severity = if matches!(kind(o).as_str(), "" | "manual") { Severity::Info } else { Severity::Changed };
         self.say(severity, "stitches-only", text);
+        self.as_sewn(sewn);
+    }
+
+    fn as_sewn(&mut self, sewn: &Sewn) {
         // the thread can be cut on the way
         let cuts = (1..sewn.points.len()).filter(|&i| sewn.flags[i] & CUT_BEFORE != 0);
         let cuts: Vec<usize> = std::iter::once(0).chain(cuts).chain([sewn.points.len()]).collect();
@@ -203,20 +207,35 @@ impl Out {
     fn column(&mut self, o: &Source, sewn: &Sewn, underlay: usize) -> bool {
         let Some(outline) = o.path("outline").map(Path::pieces).filter(|_| passes(o) <= 1.0) else { return false };
         let pull = o.tags.number(&["comp"]).unwrap_or(0.0) * UNIT;
-        let top = &sewn.points[underlay.min(sewn.points.len())..];
+        let (below, top) = sewn.points.split_at(underlay.min(sewn.points.len()));
         let Some(c) = rails::column(&outline, top, pull.max(0.0), &pairs(o.path("incl"))).filter(|c| is_satin(o, c.share, c.spacing.0.min(c.spacing.1))) else { return false };
         let measured = c.spacing;
         // where the machine comes from and goes to, if that isn't one of the ends
-        let away = |p: &Point, ends: [Option<Point>; 2]| ends.iter().flatten().all(|e| far(*e, *p) > AWAY).then(|| p.map(|v| round(v, 4)));
-        let entry = sewn.points.first().and_then(|p| away(p, c.rails.each_ref().map(|r| r.first().map(|x| x[0]))));
+        let own = is_more(below, expected_underlay(o, &c.rails));
+        // underlay that comes over as stitches leads to where the satin starts
+        let start = if own { below.last() } else { sewn.points.first() };
+        let entry = start.and_then(|p| away(p, c.rails.each_ref().map(|r| r.first().map(|x| x[0]))));
         let exit = sewn.points.last().and_then(|p| away(p, c.rails.each_ref().map(|r| r.last().map(|x| x[3]))));
         let slant = rails::slant(&c.rails, &c.rungs);
-        self.satin(o, &sewn.yarn, c);
+        if own {
+            self.own_underlay(&Sewn { points: below, flags: &sewn.flags[..below.len()], yarn: sewn.yarn.clone() });
+        }
+        self.satin(o, sewn, c);
+        if let Some(made) = self.objects.last_mut().filter(|_| own) {
+            made.underlay = Some(Underlays::List(vec![]));
+        }
         if let Some(made) = self.objects.last_mut() {
             (made.entry, made.exit) = (entry, exit);
         }
         self.spread(o, (measured.0 * slant, measured.1));
         true
+    }
+
+    /// Letters for foam have rows of stitches at both ends that cut the foam, and lace has a net that holds it together. No setting says so, so this underlay
+    /// comes over as its stitches.
+    fn own_underlay(&mut self, below: &Sewn) {
+        self.say(Severity::Changed, "underlay-as-stitches", "an underlay with more than its settings say comes over as its stitches: foam is cut at the ends, or lace held together");
+        self.as_sewn(below);
     }
 
     /// Some satins get denser or wider apart on the way. Those get the distance they have on average.
@@ -236,18 +255,18 @@ impl Out {
         }
     }
 
-    fn satin(&mut self, o: &Source, yarn: &Yarn, c: rails::Column) {
+    fn satin(&mut self, o: &Source, sewn: &Sewn, c: rails::Column) {
         let [a, b] = c.rails.each_ref().map(|r| curve(r, false));
         let mut guessed = vec!["rails".to_string()];
         if c.measured && !c.rungs.is_empty() {
             guessed.push("rungs".into());
         }
-        let (mut stitch, underlay) = (self.satin_stitch(o), self.satin_underlay(o));
+        let (mut stitch, underlay) = (self.satin_stitch(o, sewn), self.satin_underlay(o));
         if let (None, Some(part)) = (stitch.short_stitch_inset, c.short) {
             stitch.short_stitch_inset = Some(round(part, 2));
             guessed.push("stitch.short_stitch_inset".into());
         }
-        self.push(yarn, Object {
+        self.push(&sewn.yarn, Object {
             kind: ObjectKind::Satin,
             rails: Some([a, b]),
             rungs: c.rungs.iter().map(|r| r.map(|p| p.map(|v| round(v, 4)))).collect(),
@@ -258,7 +277,7 @@ impl Out {
         });
     }
 
-    fn satin_stitch(&mut self, o: &Source) -> Stitch {
+    fn satin_stitch(&mut self, o: &Source, sewn: &Sewn) -> Stitch {
         let size = |names: &[&str]| o.tags.number(names).filter(|v| *v > 0.0).map(|v| round(v * UNIT, 3));
         let pattern = o.tags.number(&["pat"]).unwrap_or(0.0);
         if pattern >= 2.0 {
@@ -272,7 +291,7 @@ impl Out {
             // Foam is very dense everywhere, and all stitches reach across there too.
             short_stitch_inset: (o.tags.number(&["ss"]) == Some(0.0) || spacing.is_some_and(|v| v < DENSE)).then_some(0.0),
             pull_mm: pull.map(|v| [v; 2]),
-            split_mm: size(&["sl", "length"]).filter(|v| (1.0..=12.7).contains(v)).map(Size::Fixed),
+            split_mm: size(&["sl", "length"]).filter(|v| (1.0..=12.7).contains(v) && is_split(o, sewn.points, *v)).map(Size::Fixed),
             ..Default::default()
         }
     }
@@ -316,8 +335,16 @@ impl Out {
             return self.stitches(first, sewn);
         }
         found.sort_by_key(|f| f.0);
+        // the underlay of all of them is sewn first
+        let begin = found.iter().map(|f| f.2.cover.0).min().unwrap_or(0);
+        let known = all.iter().map(|o| under(o)).sum::<usize>();
+        let own = begin <= known && is_more(&sewn.points[..begin], found.iter().map(|f| expected_underlay(f.1, &f.2.rails)).sum());
+        if own {
+            self.own_underlay(&Sewn { points: &sewn.points[..begin], flags: &sewn.flags[..begin], yarn: sewn.yarn.clone() });
+        }
         let mut before: Option<([Option<Point>; 2], usize)> = None; // where the last one ended, with which stitch
-        for (_, o, c) in found {
+        let last_one = found.len() - 1;
+        for (k, (_, o, c)) in found.into_iter().enumerate() {
             let begins = c.rails.each_ref().map(|r| r.first().map(|x| x[0]));
             let ends = c.rails.each_ref().map(|r| r.last().map(|x| x[3]));
             if let Some((ended, last)) = before {
@@ -339,8 +366,24 @@ impl Out {
                     self.objects.last_mut().into_iter().for_each(|o| o.after = Some(After::Trim));
                 }
             }
+            // where the machine comes from and goes to, if that is on this one, but not at one of its ends
+            let ring: Vec<Point> = c.rails.each_ref().map(|r| drawn(r)).into_iter().enumerate().flat_map(|(i, mut s)| {
+                if i == 1 { s.reverse() }
+                s
+            }).collect();
+            let ring = closed(ring);
+            let on = |p: &&Point| contains(&ring, **p) || nearest(**p, &ring).0 < 0.5;
+            let first = if own { sewn.points[..begin].last() } else { sewn.points.first() };
+            let entry = first.filter(|_| before.is_none()).filter(on).and_then(|p| away(p, begins));
+            let exit = sewn.points.last().filter(|_| k == last_one).filter(on).and_then(|p| away(p, ends));
             before = Some((ends, c.cover.1));
-            self.satin(o, &sewn.yarn, c);
+            self.satin(o, sewn, c);
+            if let Some(made) = self.objects.last_mut() {
+                (made.entry, made.exit) = (entry, exit);
+                if own {
+                    made.underlay = Some(Underlays::List(vec![]));
+                }
+            }
         }
     }
 
@@ -376,7 +419,7 @@ impl Out {
         let sides: [Vec<Piece>; 2] = [straight_line(&a), straight_line(&b)];
         let rails = if is_backwards(&order) { sides.map(|s| reversed(&s)) } else { sides };
         let rungs = (1..n - 1).map(|i| [a[i], b[i]]).filter(|r| far(r[0], r[1]) > 0.1).collect();
-        self.satin(o, &sewn.yarn, rails::Column { rails, rungs, measured: false, cover: (0, 0), share: 1.0, spacing: (spacing, spacing), short: None });
+        self.satin(o, sewn, rails::Column { rails, rungs, measured: false, cover: (0, 0), share: 1.0, spacing: (spacing, spacing), short: None });
         if let Some(made) = self.objects.last_mut() {
             made.guessed.clear();
         }
@@ -427,7 +470,7 @@ impl Out {
         if is_backwards(&order) {
             pieces = reversed(&pieces);
         }
-        let (stitch, underlay) = (self.satin_stitch(o), self.satin_underlay(o));
+        let (stitch, underlay) = (self.satin_stitch(o, sewn), self.satin_underlay(o));
         self.push(&sewn.yarn, Object {
             kind: ObjectKind::Satin,
             center: Some(curve(&pieces, path.closed)),
@@ -564,13 +607,55 @@ fn is_satin(o: &Source, share: f64, spacing: f64) -> bool {
     share > ACROSS || share > ACROSS / 2.0 && o.tags.number(&["density"]).is_some_and(|v| spacing < APART * v * UNIT)
 }
 
+/// Every satin has a length to split at, but only those with a pattern use it: without one (0) the stitches go all the way across. Older files don't say which
+/// pattern, so the wide stitches decide wherever there are some.
+fn is_split(o: &Source, stitches: &[Point], longest: f64) -> bool {
+    let stitches = &stitches[under(o).min(stitches.len())..];
+    // a zigzag turns back after every way; what doesn't is underlay
+    let back = |a: (usize, usize), b: (usize, usize)| {
+        let way = |w: (usize, usize)| [0, 1].map(|n| stitches[w.1][n] - stitches[w.0][n]);
+        let (u, v) = (way(a), way(b));
+        u[0] * v[0] + u[1] * v[1] < -0.7 * u[0].hypot(u[1]) * v[0].hypot(v[1])
+    };
+    let is_wide = |(i, k): &(usize, usize)| far(stitches[*i], stitches[*k]) > 1.1 * longest;
+    let wide: Vec<(usize, usize)> = straight(stitches).windows(2).filter(|w| back(w[0], w[1])).map(|w| w[0]).filter(is_wide).collect();
+    if wide.len() < 3 {
+        return o.tags.number(&["pat"]) != Some(0.0);
+    }
+    let whole = wide.iter().filter(|w| stitches[w.0..=w.1].windows(2).any(|s| far(s[0], s[1]) > 1.1 * longest)).count();
+    2 * whole <= wide.len()
+}
+
 fn has_stitches(o: &Source) -> bool {
     o.path("stitches").is_some_and(|s| s.points.len() > 1)
+}
+
+/// A place that is none of these ends.
+fn away(p: &Point, ends: [Option<Point>; 2]) -> Option<Point> {
+    ends.iter().flatten().all(|e| far(*e, *p) > AWAY).then(|| p.map(|v| round(v, 4)))
 }
 
 /// How many of the stitches are underlay.
 fn under(o: &Source) -> usize {
     o.tags.number(&["ulstcnt"]).unwrap_or(0.0).max(0.0) as usize
+}
+
+/// About how much thread the settings of a satin's underlay ask for: along both edges, a zigzag of one way across per `UD`, and the way there.
+fn expected_underlay(o: &Source, rails: &[Vec<Piece>; 2]) -> f64 {
+    let tag = |names: &[&str]| o.tags.number(names).unwrap_or(0.0);
+    let sides = rails.each_ref().map(|r| drawn(r));
+    let long = (length(&sides[0]) + length(&sides[1])) / 2.0;
+    let ring: Vec<Point> = sides[0].iter().chain(sides[1].iter().rev()).chain(sides[0].first()).copied().collect();
+    let wide = (area(&ring) / long.max(0.5) - 2.0 * UNIT * tag(&["ui"])).max(0.0);
+    let apart = tag(&["ud"]) * UNIT;
+    let zigzag = if tag(&["us"]) > 0.0 && apart > 0.0 { long / apart * wide.hypot(apart) } else { 0.0 };
+    long + zigzag + if tag(&["er"]) == 0.0 { 0.0 } else { 2.0 * long }
+}
+
+/// In 700 satins the underlay had 0.9 times the thread that is expected, and up to 1.9 times. Then nothing until 2.7 times: foam and lace.
+fn is_more(below: &[Point], expected: f64) -> bool {
+    let thread = length(below);
+    thread > 2.3 * expected && thread > expected + 15.0
 }
 
 /// `hole`, `hole0`, `hole1`...

@@ -91,7 +91,7 @@ Objects with the same `brch` number are sewn in one go. The first one has the st
 | `SS`, satin | 0: every stitch reaches both sides. 1: where they are closer than about 0.24 mm on a side, some stop short of it, by 8 to 34% of the width | measured: with 0 none in 91 satins with a crowded side, with 1 most below 0.2 mm and none from 0.26 mm |
 | `density`, fill | the same, so twice the distance between rows | measured |
 | `Comp` | pull compensation on each side | measured |
-| `SL`, `length` | longest satin stitch; stitch length of a fill | measured |
+| `SL`, `length` | longest satin stitch, if the satin is split at all, see `PAT`; stitch length of a fill | measured |
 | `angle` | of the rows, in degrees, counterclockwise | measured |
 | `offset` | shift from row to row, in percent of a stitch | read from the pictures |
 | `width` | of a `steil` line | measured |
@@ -99,11 +99,12 @@ Objects with the same `brch` number are sewn in one go. The first one has the st
 | `US`, fill | layers of underlay as bits: 2 across the rows, 4 and 8 the two diagonals, 16 along the edge | measured: 0.9 to 1.06 layers |
 | `US`, satin | 0 none, 1 a zigzag one way, `UD` apart on a side, 2 a zigzag there and back, each `2 × UD` apart (as much thread), 3 unknown | measured |
 | `ER` | satin underlay along both edges | seen in the stitches |
-| `ulstcnt` | this many stitches at the start are underlay | seen; not always there |
+| `ulstcnt` | this many stitches at the start are underlay. For satins sewn in one go (`brch`), the underlay of all of them comes first | seen; not always there |
 | `EdgeWalkInset`, `UnderSatinDens` | in letters: `UI` and `UD` | guessed from the numbers |
 | `PassCnt` | how often a satin is sewn over itself | seen in the stitches |
 | `StitchLength`, `RunType` | of a line; 0 once, 1 there and back, 2 bean stitch, from 3 on decorative | measured: 1, 2 to 3, 3 or 5 times the length |
 | `GDS`, `GDNS` | the spacing changes on the way | seen; the numbers are unknown |
+| `PAT`, satin | 0: not split, stitches of up to 13 mm go all the way across. 1: split at `SL`. From 2 on: patterns, split too. Not there: either | measured: 39 of 47 satins with 0 and wide stitches are whole, all 26 with 1 are split |
 | `PAT`, `embpat` | pattern | seen; the patterns are unknown |
 | `curve` | the rows of a fill are bent | seen |
 | `applique` | of a thread: 1 shows where the fabric goes, 2 holds it | seen |
