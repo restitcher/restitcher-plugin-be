@@ -66,6 +66,11 @@ parallel and not a zigzag; an open fill can show the thread that leads from one 
 The comparison is with the stitches in the working file. For four designs we also saved a stitch file with Embrilliance itself: the same stops, and every stitch in the
 same place.
 
+**Written files.** The same 56 designs were written as `.be`, read again and sewn again: all 56 pass the comparison with what was written, with 0.84 to 1.03 times the thread.
+1404 of 1422 satins and 112 of 115 fills are still satins and fills; the others come back as their stitches. Sewn by Restitcher, 52 of the 56 pass the comparison
+with the original (55 when Ink/Stitch sews them). So far one written file, with a satin, a satin along a line, a fill with a hole and a line, was opened in
+Embrilliance: it shows the right shapes, colors, size and number of stitches.
+
 ## Tests
 
 `cargo test`. After a change, also sew a design in the program you convert to and compare it with the original: stitch count, thread length and covered area.
