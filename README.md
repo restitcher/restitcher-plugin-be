@@ -9,10 +9,16 @@ For your own designs and for designs you may edit.
 
 ## Install
 
-Put the Restitcher sources next to this folder, in a folder called `restitcher`, and run `cargo build --release`. The program is then in `target/release`.
-Drop it on the Restitcher window and choose "Add it".
+1. Download the file for your system from the [releases](https://github.com/restitcher/restitcher-plugin-be/releases): `windows-x64.exe`, `macos`, `linux-x64`
+   or `linux-arm64`. If yours isn't there, build it (below).
+2. Drop it on the Restitcher window and choose "Add it".
 
 Without the app: `restitcher add-plugin FILE`, then `restitcher convert design.be design.svg`, or the other way around.
+
+The downloads are not signed. `SHA256SUMS.txt` on the release page shows whether one arrived intact.
+
+**To build it,** put the Restitcher sources next to this folder, in a folder called `restitcher`, and run `cargo build --release`. The program is then in
+`target/release`.
 
 ## What comes over
 
@@ -68,8 +74,9 @@ same place.
 
 **Written files.** The same 56 designs were written as `.be`, read again and sewn again: all 56 pass the comparison with what was written, with 0.84 to 1.03 times the thread.
 1404 of 1422 satins and 112 of 115 fills are still satins and fills; the others come back as their stitches. Sewn by Restitcher, 52 of the 56 pass the comparison
-with the original (55 when Ink/Stitch sews them). So far one written file, with a satin, a satin along a line, a fill with a hole and a line, was opened in
-Embrilliance: it shows the right shapes, colors, size and number of stitches.
+with the original (55 when Ink/Stitch sews them). Four written files were opened in
+Embrilliance, a drawing of our own and three of the 56 designs, and show the right shapes, colors and size. For the three designs we saved a stitch file with Embrilliance:
+it has our stitches, each within 0.07 mm. Not tested: changing the shapes in an edition that makes its own stitches, and sewing on a machine.
 
 ## Tests
 
