@@ -1,4 +1,4 @@
-Opens Embrilliance working files (`.be`) in [Restitcher](https://github.com/restitcher/restitcher), with satins, fills and lines you can edit.
+Moves Embrilliance working files (`.be`) to other embroidery programs, with satins, fills and lines that stay editable there. A plugin for [Restitcher](https://github.com/restitcher/restitcher).
 
 **Install:** download the file for your system, drop it on the Restitcher window and choose "Add it".
 
