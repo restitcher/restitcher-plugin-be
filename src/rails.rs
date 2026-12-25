@@ -205,7 +205,7 @@ fn ends(ways: &[Way], full: f64) -> Option<(f64, f64)> {
             }
         }
     }
-    (best.0 >= FEWEST as i32).then(|| (full * best.1 as f64 / N as f64, full * best.2 as f64 / N as f64))
+    (best.0 >= FEWEST as i32).then_some((full * best.1 as f64 / N as f64, full * best.2 as f64 / N as f64))
 }
 
 /// The last stitches of a satin run along its end, so they don't count as ways across. From the outermost way (the stitches `way`), follow the thread as long
