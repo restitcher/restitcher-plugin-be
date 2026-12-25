@@ -53,7 +53,8 @@ files:
 Some differences stay, because Ink/Stitch sews in its own way: a zigzag underlay goes there and back, twice as wide apart, instead of once; the rows of a fill are
 parallel and not a zigzag; an open fill can show the thread that leads from one part to the next; lines with a width end square, not round.
 
-The comparison is with the stitches in the working file, not with a stitch file saved by Embrilliance.
+The comparison is with the stitches in the working file. For four designs we also saved a stitch file with Embrilliance itself: the same stops, and every stitch in the
+same place.
 
 ## Tests
 
