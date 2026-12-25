@@ -30,7 +30,7 @@ left, with the XOR of some of their bits coming in at the right (`r1`: 18, 17, 1
 of the lowest bits of all three. Eight of them make a byte, highest bit first. It starts right away, without a warm-up. (This is A5/1 with other
 starting values.)
 
-After that the body has: a short list about the page (`hoop` is a list with names: `Width` and `Height` in 0.1 mm), u32 size of the unpacked data, the data
+After that the body has: a short list about the page (`HoopWidth` and `HoopHeight`, u32 in 0.1 mm; `hoop` is a list with names, with `Width` and `Height` in whole mm), u32 size of the unpacked data, the data
 packed with bzip2 but without its first four bytes `BZh9`, and at its place the table of names: a list with names, whose values are the u16 numbers.
 
 **How sure:** certain. All 59 files unpack to exactly the size they say, and bzip2's own checksums fit. With one bit of the start changed there is
@@ -103,6 +103,7 @@ Objects with the same `brch` number are sewn in one go. The first one has the st
 | `EdgeWalkInset`, `UnderSatinDens` | in letters: `UI` and `UD` | guessed from the numbers |
 | `PassCnt` | how often a satin is sewn over itself | seen in the stitches |
 | `StitchLength`, `RunType` | of a line; 0 once, 1 there and back, 2 bean stitch, from 3 on decorative | measured: 1, 2 to 3, 3 or 5 times the length |
+| `5Pass` | 1: a bean stitch goes five times, not three | guessed from the name; one sample |
 | `GDS`, `GDNS` | the spacing changes on the way | seen; the numbers are unknown |
 | `PAT`, satin | 0: not split, stitches of up to 13 mm go all the way across. 1: split at `SL`. From 2 on: patterns, split too. Not there: either | measured: 39 of 47 satins with 0 and wide stitches are whole, all 26 with 1 are split |
 | `PAT`, `embpat` | pattern | seen; the patterns are unknown |
@@ -116,6 +117,19 @@ isn't in the file; it shows in the stitches.
 
 `DRM0` on an object, or in the publisher's note `(c)` that stays with it, and `DRM_No_CTO` on a design: the publisher of the font limits what may be
 done with its letters. If one of them isn't 0, the shapes aren't read.
+
+## What a written file has
+
+A file from this plugin has one design with everything above that is needed, and nothing else:
+
+- **At the start:** `stitches`, `colors`, `needles`, `width`, `height`. No user, computer, file name or date.
+- **Page:** `hoop`, `HoopWidth`, `HoopHeight`, `gridlines`, `metric`, `scnt`, `Size`, `filever`, `fileext`. The hoop is the one of the document, or the smallest usual one the design fits in.
+- **Design:** `sTyp` (`Digitizer`), `desname`, `enum`, `colored`, `Size`. Its middle is at 0,0.
+- **Every object:** `sTyp`, `gentype`, `desname`, `ID`, `enum`, its settings from the table, one thread, no picture. The paths are `stitches`, `outline`, and where they
+  apply `ss`, `incl`, `hole0`.... The unknown numbers of the points are 0.
+- **Kinds:** a satin with two sides is a `column`: along the first side, across, and back along the second. A satin along a line is a `steil`, with the pull compensation
+  in its `width`. A fill of several areas becomes several `fill`s. Single stitches are a `manual`.
+- **A stop without another color** is made with `applique`: two threads that look the same but are for different things.
 
 ## Not known
 

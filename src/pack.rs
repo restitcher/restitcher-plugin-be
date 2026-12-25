@@ -41,6 +41,7 @@ impl Value {
         match self {
             Value::Whole(v) => v.to_le_bytes().into(),
             Value::Part(v) => (*v as f32).to_le_bytes().into(),
+            Value::Text(t) if t.is_empty() => vec![],
             // a zero byte would end the text
             Value::Text(t) => t.bytes().filter(|b| *b != 0).chain([0]).collect(),
             Value::Bytes(b) => b.clone(),

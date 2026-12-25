@@ -131,7 +131,13 @@ pub fn walked(pieces: Vec<Piece>, closed: bool, stitches: &[Point], times: impl 
     let full = length(&line);
     let mut pieces = pieces;
     let [Some(first), Some(last)] = [stitches.first(), stitches.last()] else { return (Walked { before: None, line: pieces, after: None }, 1) };
-    let mut start = nearest(*first, &line).1;
+    // Where a line crosses itself at one of its ends, that place is on it twice.
+    let on = |p: Point, line: &[Point]| match [line.first(), line.last()].map(|e| e.is_some_and(|e| far(*e, p) < 0.1)) {
+        [true, false] => 0.0,
+        [false, true] => full,
+        _ => nearest(p, line).1,
+    };
+    let mut start = on(*first, &line);
     if closed {
         if start > 0.05 && start < full - 0.05 {
             pieces = part(&pieces, start, start);
@@ -147,7 +153,7 @@ pub fn walked(pieces: Vec<Piece>, closed: bool, stitches: &[Point], times: impl 
             start = full - start;
         }
     }
-    let end = nearest(*last, &line).1;
+    let end = on(*last, &line);
     let before = (start > FAR).then(|| reversed(&part(&pieces, 0.0, start)));
     let used = used(stitches) - if before.is_some() { start } else { 0.0 };
     let times = times(used);

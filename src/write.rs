@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 /// Hoops that most machines have, in mm.
 const HOOPS: [[u32; 2]; 6] = [[100, 100], [130, 180], [160, 260], [200, 200], [200, 300], [360, 200]];
-/// Fills that aren't told otherwise shift their rows by a third of a stitch.
+/// The setting for satins that aren't split. It doesn't count then.
 const LONGEST_SATIN: f64 = 7.0;
 
 /// What the settings of the file can't say: a code, a text, and the objects it is about.

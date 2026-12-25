@@ -560,7 +560,8 @@ impl Out {
             return false;
         }
         let beside = sewn.points.iter().filter(|p| nearest(**p, &line).0 > BESIDE).count();
-        if beside * 20 > sewn.points.len() {
+        // small stitches that hold the end of a thread cut corners
+        if beside > 2 && beside * 20 > sewn.points.len() {
             return false;
         }
         let is_bean = kind == 2.0;

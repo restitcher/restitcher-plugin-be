@@ -6,7 +6,8 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-# Until these are published: the Restitcher sources have to be next to this folder.
+# Until these are published: the Restitcher sources have to be next to this folder. `embroidery-sew` is newer than Restitcher 0.1.1:
+# `ref` in .github/workflows/build.yml has to name a version that has it before this can be pushed.
 embroidery-intent = { path = "../restitcher/crates/format" }
 embroidery-sew = { path = "../restitcher/crates/sew" }
 plugin-common = { path = "../restitcher/crates/common" }

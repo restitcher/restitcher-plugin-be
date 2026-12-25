@@ -122,6 +122,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "embroidery-sew"
+version = "0.1.1"
+dependencies = [
+ "embroidery-intent",
+ "plugin-common",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -597,6 +605,7 @@ version = "0.1.0"
 dependencies = [
  "bzip2",
  "embroidery-intent",
+ "embroidery-sew",
  "plugin-common",
  "restitcher-core",
  "serde_json",

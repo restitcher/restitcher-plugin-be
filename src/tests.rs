@@ -1,6 +1,6 @@
 //! The files here are built by hand, byte by byte; nothing comes from Embrilliance or its samples.
 
-use crate::{file, intent};
+use crate::{file, intent, write::write};
 use embroidery_intent::*;
 use std::io::Read;
 
@@ -674,4 +674,162 @@ fn underlay_beyond_its_settings_stays() {
     assert_eq!(made.iter().map(|o| o.kind).collect::<Vec<_>>(), [ObjectKind::Manual, ObjectKind::Satin]);
     assert_eq!((made[0].points.len(), underlay(&made[1]).len()), (ends.len(), 0));
     assert!(codes(&doc).contains(&("underlay-as-stitches", Some(1))));
+}
+
+// From here on: what is written. Read again, it has to say the same.
+
+fn document(objects: Vec<Object>) -> Document {
+    let mut doc = Document::design("test");
+    let thread = |id: &str, hex: &str| Thread { id: id.into(), hex: hex.into(), ..Default::default() };
+    doc.palette = vec![Thread { name: Some("Sky".into()), brand: Some("Some Thread".into()), code: Some("1234".into()), ..thread("t1", "#3366cc") }, thread("t2", "#cc0000")];
+    let named = |(i, o): (usize, Object)| Object { id: format!("o{}", i + 1), thread: o.thread.clone().or(Some("t1".into())), ..o };
+    doc.objects = Some(objects.into_iter().enumerate().map(named).collect());
+    doc
+}
+fn there_and_back(doc: &Document) -> (Document, Vec<Warning>) {
+    let (data, warnings) = write(doc).unwrap();
+    (read(&data).unwrap(), warnings)
+}
+fn fixed(v: f64) -> Option<Size> {
+    Some(Size::Fixed(v))
+}
+fn bar_with(stitch: Stitch, underlay: Vec<Underlay>) -> Object {
+    let rails = Some(["M 0,0 C 10,-3 20,-3 30,0".to_string(), "M 0,4 C 10,1 20,1 30,4".into()]);
+    Object { kind: ObjectKind::Satin, rails, stitch: Some(stitch), underlay: Some(Underlays::List(underlay)), ..Default::default() }
+}
+fn field(underlay: Vec<Underlay>) -> Object {
+    let areas = vec![Area { outline: "M 0,10 L 30,10 L 30,30 L 0,30 Z".into(), holes: vec!["M 10,15 L 20,15 L 20,25 L 10,25 Z".into()] }];
+    let stitch = Some(Stitch { spacing_mm: fixed(0.25), length_mm: fixed(3.5), angle_deg: Some(30.0), stagger: Some(3), pull_mm: Some([0.2; 2]), ..Default::default() });
+    Object { kind: ObjectKind::Fill, areas, stitch, underlay: Some(Underlays::List(underlay)), ..Default::default() }
+}
+fn way(d: &str, stitch: Stitch) -> Object {
+    Object { kind: ObjectKind::Run, path: Some(d.into()), stitch: Some(Stitch { length_mm: fixed(2.0), ..stitch }), ..Default::default() }
+}
+
+#[test]
+fn settings_come_back_as_they_were_written() {
+    let edge = Underlay { kind: UnderlayKind::Edge, inset_mm: Some(0.5), length_mm: Some(2.0), ..Default::default() };
+    let zigzag = Underlay { kind: UnderlayKind::Zigzag, inset_mm: Some(0.5), spacing_mm: fixed(3.0), repeats: Some(2), ..Default::default() };
+    let rows = Underlay { kind: UnderlayKind::Rows, inset_mm: Some(0.5), spacing_mm: fixed(1.5), angle_deg: Some(120.0), ..Default::default() };
+    let satin = Stitch { spacing_mm: fixed(0.45), pull_mm: Some([0.2; 2]), short_stitch_inset: Some(0.0), ..Default::default() };
+    let doc = document(vec![bar_with(satin, vec![edge.clone(), zigzag]), field(vec![Underlay { length_mm: None, ..edge }, rows]), way("M 0,40 L 30,40 L 30,50", Stitch::default())]);
+    let (back, warnings) = there_and_back(&doc);
+    assert_eq!(warnings, []);
+    assert_eq!(back.palette[0], doc.palette[0]);
+    assert_eq!(back.hoop_mm, Some([100.0, 100.0]), "the smallest one it fits in");
+    let (old, new) = (doc.objects.unwrap(), back.objects.unwrap());
+    assert_eq!(new.iter().map(|o| o.kind).collect::<Vec<_>>(), [ObjectKind::Satin, ObjectKind::Fill, ObjectKind::Run]);
+    for (a, b) in old.iter().zip(&new) {
+        let (s, t) = (setting(a), setting(b));
+        assert_eq!((&s.spacing_mm, &s.length_mm, s.angle_deg, s.stagger, s.pull_mm), (&t.spacing_mm, &t.length_mm, t.angle_deg, t.stagger, t.pull_mm));
+    }
+    assert_eq!(setting(&new[0]).short_stitch_inset, Some(0.0));
+    assert_eq!(underlay(&old[0]), underlay(&new[0]));
+    assert_eq!(underlay(&old[1]), underlay(&new[1]));
+    // the middle of the design is at 0,0 now
+    assert_eq!(new[1].areas[0].holes.len(), 1);
+    let [x, y] = setting_out(&new[1].areas[0].outline)[0];
+    assert!((x + 15.0).abs() < 0.3 && (y + 14.0).abs() < 1.5, "{x} {y}");
+}
+
+fn setting_out(d: &str) -> Vec<Point> {
+    plugin_common::geometry::parse(d, plugin_common::geometry::Matrix::scale(1.0, 1.0)).unwrap()[0].nodes()
+}
+
+#[test]
+fn the_stitches_are_the_ones_that_were_sewn() {
+    let doc = document(vec![bar_with(Stitch::default(), vec![]), Object { after: Some(After::Trim), ..way("M 0,40 L 30,40", Stitch::default()) }, way("M 30,41 L 60,41", Stitch::default())]);
+    let sewn = embroidery_sew::sew(&doc);
+    let page = file::parse(&write(&doc).unwrap().0).unwrap();
+    let objects = &page.designs[0].objects;
+    assert_eq!(objects.len(), 3);
+    let first = |o: &file::Object| o.path("stitches").unwrap().points[0];
+    let off = [0, 1].map(|i| sewn.parts[0].needles[0].at[i] - first(&objects[0])[i]);
+    for (o, part) in objects.iter().zip(&sewn.parts) {
+        let points = &o.path("stitches").unwrap().points;
+        assert_eq!(points.len(), part.needles.len());
+        assert!(points.iter().zip(&part.needles).all(|(p, n)| file::far([p[0] + off[0], p[1] + off[1]], n.at) < 0.04));
+    }
+    let cut = |k: usize| objects[k].path("stitches").unwrap().flags[0] & file::CUT_BEFORE != 0;
+    assert_eq!([cut(0), cut(1), cut(2)], [false, true, true]);
+}
+
+#[test]
+fn lines_and_how_often_they_are_sewn() {
+    let line = |bean, repeats| way("M 0,0 L 20,0", Stitch { bean, repeats, ..Default::default() });
+    let list = vec![line(None, None), line(None, Some(2)), line(Some(1), None), line(Some(2), None)];
+    for o in list {
+        let (back, warnings) = there_and_back(&document(vec![o.clone()]));
+        let new = back.objects.unwrap();
+        assert_eq!((new.len(), setting(&new[0]).bean, setting(&new[0]).repeats, warnings.len()), (1, setting(&o).bean, setting(&o).repeats, 0));
+    }
+    let warned = there_and_back(&document(vec![line(None, Some(3))])).1;
+    assert_eq!(warned[0].code, "only-in-stitches");
+}
+
+#[test]
+fn a_line_with_a_width_and_a_ring_come_back_as_satins() {
+    let border = Object { kind: ObjectKind::Satin, center: Some("M 0,0 L 30,0".into()), width_mm: Some(3.0), stitch: Some(Stitch { spacing_mm: fixed(0.4), ..Default::default() }), underlay: Some(Underlays::List(vec![])), ..Default::default() };
+    let ring = |r: f64| {
+        let k = 0.5523 * r;
+        format!("M {r},0 C {r},{k} {k},{r} 0,{r} C -{k},{r} -{r},{k} -{r},0 C -{r},-{k} -{k},-{r} 0,-{r} C {k},-{r} {r},-{k} {r},0 Z")
+    };
+    let wreath = Object { kind: ObjectKind::Satin, rails: Some([ring(12.0), ring(9.0)]), stitch: Some(Stitch { spacing_mm: fixed(0.4), ..Default::default() }), underlay: Some(Underlays::List(vec![])), ..Default::default() };
+    for (o, width) in [(border, Some(3.0)), (wreath, None)] {
+        let new = there_and_back(&document(vec![o])).0.objects.unwrap();
+        assert_eq!((new.len(), new[0].kind, new[0].width_mm), (1, ObjectKind::Satin, width));
+    }
+}
+
+#[test]
+fn a_fill_of_several_areas_becomes_several_fills() {
+    let mut o = field(vec![]);
+    o.areas.push(Area { outline: "M 50,10 L 60,10 L 60,20 L 50,20 Z".into(), holes: vec![] });
+    let new = there_and_back(&document(vec![o])).0.objects.unwrap();
+    assert_eq!(new.iter().map(|o| (o.kind, o.areas.len())).collect::<Vec<_>>(), [(ObjectKind::Fill, 1); 2]);
+}
+
+#[test]
+fn stops_without_another_color() {
+    let line = |y: f64, thread: &str, after| Object { after, thread: Some(thread.into()), ..way(&format!("M 0,{y} L 20,{y}"), Stitch::default()) };
+    let stop = Some(After::Stop);
+    let doc = document(vec![line(0.0, "t1", stop), line(5.0, "t1", stop), line(10.0, "t1", None), line(15.0, "t2", stop), line(20.0, "t1", None)]);
+    let page = file::parse(&write(&doc).unwrap().0).unwrap();
+    let roles: Vec<u32> = page.designs[0].objects.iter().map(|o| o.threads[0].applique).collect();
+    assert_eq!(roles, [1, 2, 0, 0, 0], "a new color stops the machine by itself");
+    let after: Vec<bool> = there_and_back(&doc).0.objects.unwrap().iter().map(|o| o.after == stop).collect();
+    assert_eq!(after[..3], [true, true, false]);
+}
+
+#[test]
+fn what_the_file_cannot_say_is_told() {
+    let codes = |o: Object| there_and_back(&document(vec![o])).1.into_iter().map(|w| (w.code, w.severity)).collect::<Vec<_>>();
+    let only = [("only-in-stitches".to_string(), Severity::Changed)];
+    assert_eq!(codes(bar_with(Stitch { pull_mm: Some([0.0, 0.4]), ..Default::default() }, vec![])), only);
+    assert_eq!(codes(bar_with(Stitch { pull_percent: Some([5.0; 2]), ..Default::default() }, vec![])), only);
+    assert_eq!(codes(bar_with(Stitch::default(), vec![Underlay { kind: UnderlayKind::Center, ..Default::default() }])), only);
+    assert_eq!(codes(field(vec![Underlay { kind: UnderlayKind::Rows, angle_deg: Some(10.0), ..Default::default() }])), only);
+    let mut graded = field(vec![]);
+    graded.stitch.as_mut().unwrap().spacing_end_mm = Some(1.0);
+    assert_eq!(codes(graded), only);
+    let mut round = field(vec![]);
+    round.stitch.as_mut().unwrap().rows = Some(Rows::Round);
+    assert_eq!(codes(round)[0].0, "rows-became-straight");
+}
+
+#[test]
+fn what_cannot_be_written_says_why() {
+    let error = |doc: &Document| write(doc).unwrap_err();
+    assert!(error(&document(vec![])).contains("nothing"));
+    assert!(error(&document(vec![way("M 0,0 L 2000,0", Stitch::default())])).contains("too large"));
+    assert!(error(&Document { kind: Kind::Font, ..Document::design("test") }).contains("font"));
+}
+
+/// Names of people, computers and folders have no place in a file someone passes on.
+#[test]
+fn nothing_about_the_writer_is_in_the_file() {
+    let data = write(&document(vec![bar_with(Stitch::default(), vec![])])).unwrap().0;
+    let readable: String = data.iter().take(260).map(|b| if b.is_ascii_graphic() { char::from(*b) } else { ' ' }).collect();
+    let names: Vec<&str> = readable.split_whitespace().filter(|w| w.len() > 4).take(7).collect();
+    assert_eq!(names, ["BRITONLEAPBE015BE", "IDMDTL", "stitches", "colors", "needles", "width", "height"]);
 }
