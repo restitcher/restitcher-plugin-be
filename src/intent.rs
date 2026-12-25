@@ -136,8 +136,8 @@ impl Out {
         for k in from.max(1)..self.objects.len() {
             let (a, b) = (&self.yarns[k - 1], &self.yarns[k]);
             let hex = |y: &Yarn| y.hex.clone();
-            self.objects[k - 1].after = Some(if a != b && hex(a) == hex(b) || a != b && a.applique > 0 {
-                After::Stop // to put fabric there, or to cut it
+            self.objects[k - 1].after = Some(if a != b && hex(a) == hex(b) {
+                After::Stop // to put fabric there, or to cut it; another color stops the machine by itself
             } else if k == from && cut {
                 After::Trim
             } else {

@@ -548,6 +548,18 @@ fn cuts_stops_and_a_second_thread() {
 }
 
 #[test]
+fn a_new_color_after_fabric_is_one_stop() {
+    let mut place = run();
+    place.threads[0].1.push(("applique", whole(1)));
+    let mut next = moved(run(), 5);
+    next.threads = vec![red()];
+    let doc = read(&design(&[place, next])).unwrap();
+    let made = doc.objects.as_ref().unwrap();
+    assert_ne!(made[0].thread, made[1].thread);
+    assert_ne!(made[0].after, Some(After::Stop)); // the change of color already stops the machine
+}
+
+#[test]
 fn letters_with_a_limit_stay_closed() {
     let limited = with(column(), "DRM0", whole(8));
     let e = read(&design(std::slice::from_ref(&limited))).unwrap_err();
