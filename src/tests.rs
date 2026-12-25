@@ -106,10 +106,9 @@ fn payload(designs: &[(Vec<Built>, Tags)]) -> (Vec<u8>, Writer) {
 fn packed(payload: &[u8], mut w: Writer, size: usize) -> Vec<u8> {
     let mut out = [&b"BRITONLEAPBE015BE\0"[..], &list(&[("user", words("somebody")), ("stitches", whole(1))])].concat();
     let start = out.len();
-    let hoop = list(&[("Width", part(1000.0)), ("Height", part(1300.0))]);
     let mut bytes = vec![];
     bzip2::read::BzEncoder::new(payload, bzip2::Compression::best()).read_to_end(&mut bytes).unwrap();
-    let mut body = [w.tags(&vec![("hoop", hoop)]), number(size), bytes[file::PACKED.len()..].into()].concat();
+    let mut body = [w.tags(&vec![("HoopWidth", whole(1000)), ("HoopHeight", whole(1300))]), number(size), bytes[file::PACKED.len()..].into()].concat();
     let place = (start + body.len()) as u32;
     let names: Vec<(&str, Vec<u8>)> = w.names.iter().enumerate().map(|(i, n)| (*n, (i as u16).to_le_bytes().into())).collect();
     body.extend(list(&names));

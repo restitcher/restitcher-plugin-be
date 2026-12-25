@@ -9,11 +9,11 @@ use std::io::Read;
 
 const TOO_SHORT: &str = "the file ends too early; is it complete?";
 const DAMAGED: &str = "this design can't be read; is the file damaged?";
-const MAGIC: &[u8] = b"BRITONLEAPBE";
+pub const MAGIC: &[u8] = b"BRITONLEAPBE";
 const HEAD: usize = 18;
 /// The only version there were samples of.
 pub const VERSION: u16 = 15;
-const LIST: &[u8] = b"IDMDTL";
+pub const LIST: &[u8] = b"IDMDTL";
 /// The place of the table of names is stored mixed with this.
 pub const PLACE: u32 = 0xffff_fff0;
 /// The packed part is stored without these first bytes.
@@ -25,15 +25,16 @@ const MOST_PARTS: usize = 200_000;
 const PICTURE: &[u8] = b"BBitmap\x01\0";
 const PICTURE_END: usize = 52;
 /// Coordinates are in quarters of 0.1 mm.
-const UNITS: f64 = 40.0;
+pub const UNITS: f64 = 40.0;
 
 /// Bits of a point.
 pub const COLOR_CHANGE: u32 = 1;
 pub const CUT_BEFORE: u32 = 2;
 const NODE: u32 = 0x30;
-const HANDLE: u32 = 0x40;
+pub const NODE_CORNER: u32 = 0x10;
+pub const HANDLE: u32 = 0x40;
 /// A point on a curve, worked out by the program. The curve itself is there too.
-const ON_CURVE: u32 = 0x100;
+pub const ON_CURVE: u32 = 0x100;
 
 #[derive(Debug, Clone, Default)]
 pub struct Tags(HashMap<String, Vec<u8>>);
@@ -290,9 +291,7 @@ fn unpack(packed: &[u8], size: usize) -> Result<Vec<u8>, String> {
 }
 
 fn hoop(about: &Tags) -> Option<Point> {
-    let list = Data(about.0.get("hoop")?).list()?;
-    let size = |name: &str| list.iter().find(|i| i.0 == name).and_then(|i| Some(f64::from(f32::from_le_bytes(i.1.try_into().ok()?)) / 10.0));
-    let both = [size("Width")?, size("Height")?];
+    let both = [about.number(&["HoopWidth"])? / 10.0, about.number(&["HoopHeight"])? / 10.0];
     both.iter().all(|v| (10.0..3000.0).contains(v)).then_some(both)
 }
 
