@@ -1,6 +1,6 @@
 Moves Embrilliance working files (`.be`) to other embroidery programs, and designs from other programs to Embrilliance, with satins, fills and lines that stay editable. A plugin for [Restitcher](https://github.com/restitcher/restitcher).
 
-**New in 0.2.0:** a design stays where it was put in the hoop, both ways, and the hoop is chosen so that it fits there. Use it with Restitcher 0.3.0 or later.
+**New in 0.2.1:** built with Restitcher 0.5.0. Some satin rings with pull compensation were written twice around; convert those again. Use it with Restitcher 0.5.0 or later.
 
 **Install:** download the file for your system, drop it on the Restitcher window and choose "Add it".
 
