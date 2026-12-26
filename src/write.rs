@@ -47,9 +47,10 @@ pub fn write(doc: &Document) -> Result<(Vec<u8>, Vec<Warning>), String> {
     }
     let needles = || sewn.parts.iter().flat_map(|p| &p.needles).map(|n| n.at);
     let (low, high) = needles().fold(([f64::MAX; 2], [f64::MIN; 2]), |(l, h), p| ([0, 1].map(|i| l[i].min(p[i])), [0, 1].map(|i| h[i].max(p[i]))));
-    let size = [0, 1].map(|i| high[i] - low[i]);
-    // The program has the middle of a design at 0,0. Moved by whole steps, every point stays as exact as it was.
-    let middle = [0, 1].map(|i| f64::from(steps((low[i] + high[i]) / 2.0)) / crate::file::UNITS);
+    // The program has the middle of the hoop at 0,0. Without a place of its own the design goes there. Moved by whole steps, every point stays as
+    // exact as it was.
+    let middle = [0, 1].map(|i| f64::from(steps(doc.hoop_center.map_or((low[i] + high[i]) / 2.0, |p| p[i]))) / crate::file::UNITS);
+    let room = [0, 1].map(|i| 2.0 * (high[i] - middle[i]).max(middle[i] - low[i]));
     let yarns = yarns(&sewn.parts, &settled.palette);
     let mut notes = Notes::default();
     let mut items = vec![];
@@ -73,7 +74,7 @@ pub fn write(doc: &Document) -> Result<(Vec<u8>, Vec<Warning>), String> {
     let count = items.iter().map(|i| i.paths[0].points.len()).sum();
     let colors = 1 + yarns.windows(2).filter(|w| w[0] != w[1]).count();
     let name = doc.title.clone().unwrap_or_else(|| "Design".into());
-    let sheet = Sheet { name, items, stitches: count, colors, size, hoop: hoop(doc.hoop_mm, size) };
+    let sheet = Sheet { name, items, stitches: count, colors, corners: [low, high].map(|p| [p[0] - middle[0], p[1] - middle[1]]), hoop: hoop(doc.hoop_mm, room) };
     Ok((pack(&sheet)?, warnings))
 }
 

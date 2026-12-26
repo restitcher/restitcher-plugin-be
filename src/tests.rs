@@ -833,3 +833,19 @@ fn nothing_about_the_writer_is_in_the_file() {
     let names: Vec<&str> = readable.split_whitespace().filter(|w| w.len() > 4).take(7).collect();
     assert_eq!(names, ["BRITONLEAPBE015BE", "IDMDTL", "stitches", "colors", "needles", "width", "height"]);
 }
+
+/// The hoop has to hold the design where it lies, and the corners in the file are measured from the middle of the hoop.
+#[test]
+fn a_design_away_from_the_middle_gets_a_hoop_it_fits_in() {
+    let written = |away: Option<Point>| {
+        let mut doc = document(vec![way("M 0,0 L 80,0 L 80,60", Stitch::default())]);
+        doc.hoop_center = away.map(|v| [40.0 - v[0], 30.0 - v[1]]);
+        let (bytes, warnings) = crate::write::write(&doc).unwrap();
+        assert!(warnings.iter().all(|w| w.code != "place-lost"), "{warnings:?}");
+        let page = file::parse(&bytes).unwrap();
+        (page.hoop, read(&bytes).unwrap().hoop_center.is_some())
+    };
+    assert_eq!(written(None), (Some([100.0, 100.0]), false));
+    assert_eq!(written(Some([0.0, 25.0])), (Some([130.0, 180.0]), true));
+    assert_eq!(written(Some([40.0, 0.0])), (Some([160.0, 260.0]), true));
+}

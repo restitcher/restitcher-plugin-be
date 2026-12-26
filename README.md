@@ -44,6 +44,8 @@ It doesn't open fonts. Only version 15 of the format is known; all samples, from
 - **Finished stitches for them,** made by Restitcher. Not every edition can make its own, and without them there would be nothing to sew. They are plain
   and sound, but not stitch by stitch what Embrilliance would make of the same shapes.
 
+A design stays where it was put on the hoop. Without a place of its own it is in the middle.
+
 Some things are only in the stitches, because no setting for them is known: pull compensation in percent or different on both sides, a center line under a satin, spacing that
 changes on the way, lines sewn three times or more. They get lost when Embrilliance makes the stitches anew. Restitcher says so when it writes the file. Text becomes shapes,
 and fonts can't be written.

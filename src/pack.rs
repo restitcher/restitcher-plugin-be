@@ -27,8 +27,8 @@ pub struct Sheet {
     /// How many needle points and threads there are, for the list at the start of the file.
     pub stitches: usize,
     pub colors: usize,
-    /// In mm, around the middle.
-    pub size: Point,
+    /// The design's lowest and highest corner, in mm from the middle of the hoop.
+    pub corners: [Point; 2],
     /// In mm.
     pub hoop: [u32; 2],
 }
@@ -154,8 +154,8 @@ pub fn pack(sheet: &Sheet) -> Result<Vec<u8>, String> {
     if sheet.items.iter().flat_map(|i| &i.paths).flat_map(|p| p.points.as_flattened()).any(|v| v.is_nan() || v.abs() > FARTHEST) {
         return Err(format!("this design is too large: a .be file can hold {:.0} mm", 2.0 * FARTHEST));
     }
-    let [x, y] = sheet.size.map(|v| v / 2.0);
-    let corners = || frame(&[[-x, -y], [x, y]]);
+    let corners = || frame(&sheet.corners);
+    let size = [0, 1].map(|i| sheet.corners[1][i] - sheet.corners[0][i]);
     let text = |t: &str| Value::Text(t.into());
     let mut names = Names::default();
     let mut data = number(1).to_vec();
@@ -167,8 +167,8 @@ pub fn pack(sheet: &Sheet) -> Result<Vec<u8>, String> {
         ("stitches", Value::Whole(sheet.stitches as u32)),
         ("colors", Value::Whole(sheet.colors as u32)),
         ("needles", Value::Whole(sheet.colors as u32)),
-        ("width", Value::Part(sheet.size[0] * 10.0)),
-        ("height", Value::Part(sheet.size[1] * 10.0)),
+        ("width", Value::Part(size[0] * 10.0)),
+        ("height", Value::Part(size[1] * 10.0)),
     ]);
     let mut out = [MAGIC, format!("{VERSION:03}BE\0").as_bytes(), &head].concat();
     let [w, h] = sheet.hoop;

@@ -58,6 +58,8 @@ pub fn document(page: &Page) -> Result<Document, String> {
         }
     }
     out.doc.objects = Some(out.objects);
+    // The middle of the hoop is at 0,0.
+    plugin_common::place::put(&mut out.doc, [0.0; 2])?;
     Ok(out.doc)
 }
 

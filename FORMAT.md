@@ -123,8 +123,8 @@ done with its letters. If one of them isn't 0, the shapes aren't read.
 A file from this plugin has one design with everything above that is needed, and nothing else:
 
 - **At the start:** `stitches`, `colors`, `needles`, `width`, `height`. No user, computer, file name or date.
-- **Page:** `hoop`, `HoopWidth`, `HoopHeight`, `gridlines`, `metric`, `scnt`, `Size`, `filever`, `fileext`. The hoop is the one of the document, or the smallest usual one the design fits in.
-- **Design:** `sTyp` (`Digitizer`), `desname`, `enum`, `colored`, `Size`. Its middle is at 0,0.
+- **Page:** `hoop`, `HoopWidth`, `HoopHeight`, `gridlines`, `metric`, `scnt`, `Size`, `filever`, `fileext`. The hoop is the one of the document, or the smallest usual one the design fits in where it lies.
+- **Design:** `sTyp` (`Digitizer`), `desname`, `enum`, `colored`, `Size`. The middle of the hoop is at 0,0, and so is the design unless it was put somewhere else.
 - **Every object:** `sTyp`, `gentype`, `desname`, `ID`, `enum`, its settings from the table, one thread, no picture. The paths are `stitches`, `outline`, and where they
   apply `ss`, `incl`, `hole0`.... The unknown numbers of the points are 0.
 - **Kinds:** a satin with two sides is a `column`: along the first side, across, and back along the second. A satin along a line is a `steil`, with the pull compensation

@@ -16,6 +16,8 @@ serde_json = "1"
 
 [dev-dependencies]
 restitcher-core = { path = "../restitcher/crates/core" }
+restitcher-plugin-inkstitch = { path = "../restitcher/plugins/inkstitch" }
+restitcher-plugin-zigzag = { path = "../restitcher/plugins/zigzag" }
 tempfile = "3.27.0"
 
 [profile.release]
